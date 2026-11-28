@@ -1,0 +1,1 @@
+Scaffold-DbContext "...CREDENCIALES..." MySql.EntityFrameworkCore -OutputDir ../Modelos -ContextDir . -Namespace Modelos -Context BibliotecaContext -ContextNamespace Gestor_Procesos -DataAnnotations -NoOnConfiguring -Force

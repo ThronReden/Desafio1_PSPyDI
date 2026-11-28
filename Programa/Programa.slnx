@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Gestor_Procesos/Gestor_Procesos.csproj" Id="ce5a5ccc-5581-43af-8780-1b6ce5a3328a" />
+  <Project Path="Modelos/Modelos.csproj" Id="3f601eef-893c-49a8-b23e-77efe7ab5319" />
   <Project Path="Parte_Visual/Parte_Visual.csproj" Id="d72f1e35-5924-461e-ad57-9c543fd0e0cc" />
 </Solution>

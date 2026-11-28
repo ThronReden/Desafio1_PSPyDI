@@ -1,10 +1,11 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Modelos;
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
 
-namespace Gestor_Procesos.Models;
+namespace Gestor_Procesos;
 
 public partial class BibliotecaContext : DbContext
 {

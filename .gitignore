@@ -789,3 +789,8 @@ FodyWeavers.xsd
 
 ### Security (JSanchez):
 appsettings.json
+
+### Otros (JSanchez)
+*.pdf
+*.rar
+*.zip

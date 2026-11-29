@@ -16,9 +16,25 @@ namespace Gestor_Procesos
     /// </summary>
     public partial class MainWindow : Window
     {
+        Servidor servidor;
         public MainWindow()
         {
             InitializeComponent();
+        }
+
+        private void Iniciar_Servidor(object sender, RoutedEventArgs e)
+        {
+            servidor = new Servidor("Tuberia_Biblioteca_Desafio");
+            servidor.Iniciar();
+        }
+
+        private void Detener_Servidor(object sender, RoutedEventArgs e)
+        {
+            if (servidor != null)
+            {
+                servidor.Detener();
+                servidor = null;
+            }
         }
     }
 }

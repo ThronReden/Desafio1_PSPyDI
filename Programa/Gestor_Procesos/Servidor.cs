@@ -38,6 +38,7 @@ namespace Gestor_Procesos
                     Console.WriteLine("[Servidor] Iniciado correctamente.\n");
                     EsperarCliente();
                     Peticion peticion = RecibirPeticion();
+                    // RegistrarPeticion(peticion);
                     EnviarRespuesta(peticion);
                     _pipeServer.WaitForPipeDrain();
                 }
@@ -387,6 +388,11 @@ namespace Gestor_Procesos
             if (_pipeServer != null) _pipeServer.Dispose();
 
             Console.WriteLine("[Servidor] Servidor cerrado.\n\n");
+        }
+
+        public void Detener()
+        {
+            CerrarRecursos();
         }
     }
 }

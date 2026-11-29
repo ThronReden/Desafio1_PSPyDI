@@ -18,9 +18,9 @@ public partial class BibliotecaContext : DbContext
     {
     }
 
-    public virtual DbSet<Autor> Autors { get; set; }
+    public virtual DbSet<Autor> Autores { get; set; }
 
-    public virtual DbSet<Ejemplar> Ejemplars { get; set; }
+    public virtual DbSet<Ejemplar> Ejemplares { get; set; }
 
     public virtual DbSet<Ejemplardisponible> Ejemplardisponibles { get; set; }
 

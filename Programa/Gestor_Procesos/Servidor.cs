@@ -100,7 +100,8 @@ namespace Gestor_Procesos
         /// </summary>
         private void EsperarCliente()
         {
-            _pipeServer = new NamedPipeServerStream(_nombreTuberia, PipeDirection.InOut);
+            // Servidor con un solo cliente a la vez:
+            _pipeServer = new NamedPipeServerStream(_nombreTuberia, PipeDirection.InOut, 1);
             Log($"[Servidor] Esperando conexión en '{_nombreTuberia}'...");
             // Esperamos a que un cliente se conecte:
             _pipeServer.WaitForConnectionAsync(_cts.Token).GetAwaiter().GetResult();

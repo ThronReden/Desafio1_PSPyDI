@@ -16,8 +16,8 @@ namespace Gestor_Procesos
         private CancellationTokenSource _cts;
 
         // COSAS DE LA UI
-        public ObservableCollection<Peticion> _registroPeticiones { get; }
-        public ObservableCollection<Respuesta> _registroRespuestas { get; }
+        public ObservableCollection<Peticion> _registroPeticiones { get; set; }
+        public ObservableCollection<Respuesta> _registroRespuestas { get; set; }
         public event Action<string> Mensaje;
         private void Log(string texto) => Mensaje?.Invoke(texto.Trim());
 
@@ -26,8 +26,6 @@ namespace Gestor_Procesos
         public Servidor()
         {
             _nombreTuberia = NombreTuberia.NOMBRE_TUBERIA;
-            _registroPeticiones = new ObservableCollection<Peticion>();
-            _registroRespuestas = new ObservableCollection<Respuesta>();
         }
         /// <summary>
         /// Constructor básico, solo necesita de un nombre para la tubería.
@@ -36,8 +34,6 @@ namespace Gestor_Procesos
         public Servidor(string nombreTuberia)
         {
             _nombreTuberia = nombreTuberia;
-            _registroPeticiones = new ObservableCollection<Peticion>();
-            _registroRespuestas = new ObservableCollection<Respuesta>();
         }
 
         /// <summary>
@@ -45,6 +41,8 @@ namespace Gestor_Procesos
         /// </summary>
         public void Iniciar()
         {
+            _registroPeticiones = new ObservableCollection<Peticion>();
+            _registroRespuestas = new ObservableCollection<Respuesta>();
             _cts = new CancellationTokenSource();
             while (!_cts.Token.IsCancellationRequested)
             {
@@ -429,6 +427,19 @@ namespace Gestor_Procesos
             if (_reader != null) _reader.Dispose();
             // Cerramos el servidor de named pypes:
             if (_pipeServer != null) _pipeServer.Dispose();
+            // Descartamos el token de cancelación:
+            if (_cts != null) _cts.Dispose();
+            // Limpiamos el registros de peticiones:
+            if (_registroPeticiones != null)
+            {
+                _registroPeticiones.Clear();
+                _registroPeticiones = null;
+            }
+            // Limpiamos el registro de respuestas:
+            if (_registroRespuestas != null) {
+                _registroRespuestas.Clear();
+                _registroRespuestas = null;
+            }
 
             Log("[Servidor] Servidor cerrado.\n\n");
         }

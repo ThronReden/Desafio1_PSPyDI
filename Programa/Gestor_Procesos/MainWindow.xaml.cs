@@ -24,7 +24,7 @@ namespace Gestor_Procesos
 
         private void Iniciar_Servidor(object sender, RoutedEventArgs e)
         {
-            servidor = new Servidor("Tuberia_Biblioteca_Desafio");
+            servidor = new Servidor();
             servidor.Iniciar();
         }
 

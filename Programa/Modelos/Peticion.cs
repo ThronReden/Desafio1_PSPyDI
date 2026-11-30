@@ -23,4 +23,9 @@ namespace Modelos
         ListarPrestamos, ListarEjemplaresDisponibles,
         Prestar, Devolver
     }
+
+    public class NombreTuberia
+    {
+        public const string NOMBRE_TUBERIA = "Tuberia_Biblioteca_Desafio";
+    }
 }

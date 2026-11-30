@@ -17,6 +17,10 @@ namespace Gestor_Procesos
 
         private BibliotecaContext _datos { get; set; }
 
+        public Servidor()
+        {
+            _nombreTuberia = NombreTuberia.NOMBRE_TUBERIA;
+        }
         /// <summary>
         /// Constructor básico, solo necesita de un nombre para la tubería.
         /// </summary>

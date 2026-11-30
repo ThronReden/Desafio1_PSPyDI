@@ -1,12 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using Modelos;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.IO.Pipes;
-using System.Text;
 using System.Text.Json;
 using System.Windows;
-using Modelos;
 
 namespace Gestor_Procesos
 {
@@ -133,6 +130,7 @@ namespace Gestor_Procesos
 
         private void EnviarRespuesta(Peticion peticion)
         {
+            Respuesta respuesta = null;
             switch (peticion.Operacion)
             {
                 case Operacion.Listar:
@@ -144,13 +142,11 @@ namespace Gestor_Procesos
                     break;
                 case Operacion.ListarPrestamos:
                     var prestamos = _datos.Prestamos.ToList();
-                    _registroRespuestas.Add(Respuesta.Exito("Prestamos listados correctamente."));
-                    EnviarDatos(prestamos);
+                    respuesta = Respuesta.Exito("Prestamos listados correctamente.", JsonSerializer.SerializeToElement(prestamos));
                     break;
                 case Operacion.ListarEjemplaresDisponibles:
                     var ejemplaresDisponibles = _datos.Ejemplardisponibles.ToList();
-                    _registroRespuestas.Add(Respuesta.Exito("Ejemplares disponibles listados correctamente."));
-                    EnviarDatos(ejemplaresDisponibles);
+                    respuesta = Respuesta.Exito("Ejemplares disponibles listados correctamente.", JsonSerializer.SerializeToElement(ejemplaresDisponibles));
                     break;
                 case Operacion.Agregar:
                     if (string.IsNullOrEmpty(peticion.Entidad))
@@ -208,32 +204,42 @@ namespace Gestor_Procesos
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Operación '{peticion.Operacion}' no implementada.");
             }
+            if (respuesta != null)
+            {
+                EnUI(() => _registroRespuestas.Add(respuesta));
+                EnviarDatos(respuesta);
+            }
         }
 
         private void Listar(string entidad)
         {
-            switch(entidad)
+            Respuesta respuesta = null;
+            switch (entidad)
             {
                 case "Autores":
                     var autores = _datos.Autores.ToList();
-                    EnviarDatos(autores);
+                    respuesta = Respuesta.Exito("Autores listados correctamente.", JsonSerializer.SerializeToElement(autores));
                     break;
                 case "Ejemplares":
                     var ejemplares = _datos.Ejemplares.ToList();
-                    EnviarDatos(ejemplares);
+                    respuesta = Respuesta.Exito("Ejemplares listados correctamente.", JsonSerializer.SerializeToElement(ejemplares));
                     break;
                 case "Libros":
                     var libros = _datos.Libros.ToList();
-                    EnviarDatos(libros);
+                    respuesta = Respuesta.Exito("Libros listados correctamente.", JsonSerializer.SerializeToElement(libros));
                     break;
                 case "Socios":
                     var socios = _datos.Socios.ToList();
-                    EnviarDatos(socios);
+                    respuesta = Respuesta.Exito("Socios listados correctamente.", JsonSerializer.SerializeToElement(socios));
                     break;
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Entidad '{entidad}' no implementada.");
             }
-            _registroRespuestas.Add(Respuesta.Exito($"{entidad} listados correctamente."));
+            if (respuesta != null)
+            {
+                EnUI(() => _registroRespuestas.Add(respuesta));
+                EnviarDatos(respuesta);
+            }
         }
 
         private void Agregar(string entidad, JsonElement? datos)
@@ -396,11 +402,11 @@ namespace Gestor_Procesos
         /// Envia los datos a nuestro cliente
         /// </summary>
         /// <param name="lecturas"></param>
-        private void EnviarDatos(Object datos)
+        private void EnviarDatos(Respuesta respuesta)
         {
             try
             {
-                string jsonParaEnviar = JsonSerializer.Serialize(datos);
+                string jsonParaEnviar = JsonSerializer.Serialize(respuesta);
                 _writer.WriteLine(jsonParaEnviar);
                 Log("[Servidor] Datos enviados al CLIENTE.");
             }

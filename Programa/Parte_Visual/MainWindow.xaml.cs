@@ -8,8 +8,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using Parte_Visual;
 
-namespace Biblioteca_V2
+namespace Parte_Visual
 {
     /// <summary>
     /// Interaction logic for MainWindow.xaml
@@ -52,5 +53,3 @@ namespace Biblioteca_V2
         }
     }
 }
-
-    

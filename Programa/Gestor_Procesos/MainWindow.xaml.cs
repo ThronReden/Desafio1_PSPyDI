@@ -16,7 +16,7 @@ namespace Gestor_Procesos
     /// </summary>
     public partial class MainWindow : Window
     {
-        Servidor servidor;
+        public Servidor servidor;
         public MainWindow()
         {
             InitializeComponent();
@@ -24,8 +24,14 @@ namespace Gestor_Procesos
 
         private void Iniciar_Servidor(object sender, RoutedEventArgs e)
         {
-            servidor = new Servidor("Tuberia_Biblioteca_Desafio");
-            servidor.Iniciar();
+            if (servidor != null)
+            {
+                MessageBox.Show("El servidor ya está en ejecución.");
+                return;
+            }
+            servidor = new Servidor();
+            servidor.Mensaje += texto => Dispatcher.Invoke(() => barraEstado.Text = texto);
+            Task.Run(() => servidor.Iniciar());
         }
 
         private void Detener_Servidor(object sender, RoutedEventArgs e)
@@ -34,6 +40,15 @@ namespace Gestor_Procesos
             {
                 servidor.Detener();
                 servidor = null;
+            }
+        }
+
+        private void Ver_Peticiones(object sender, RoutedEventArgs e)
+        {
+            if (servidor != null)
+            {
+                RegistroPeticionesRespuestas ventanaEstado = new RegistroPeticionesRespuestas(servidor._registroPeticiones, servidor._registroRespuestas);
+                ventanaEstado.ShowDialog();
             }
         }
     }

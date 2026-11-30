@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Windows;
 using Modelos;
 
 namespace Gestor_Procesos
@@ -14,9 +16,22 @@ namespace Gestor_Procesos
         private NamedPipeServerStream _pipeServer;
         private StreamReader _reader;
         private StreamWriter _writer;
+        private CancellationTokenSource _cts;
+
+        // COSAS DE LA UI
+        public ObservableCollection<Peticion> _registroPeticiones { get; }
+        public ObservableCollection<Respuesta> _registroRespuestas { get; }
+        public event Action<string> Mensaje;
+        private void Log(string texto) => Mensaje?.Invoke(texto.Trim());
 
         private BibliotecaContext _datos { get; set; }
 
+        public Servidor()
+        {
+            _nombreTuberia = NombreTuberia.NOMBRE_TUBERIA;
+            _registroPeticiones = new ObservableCollection<Peticion>();
+            _registroRespuestas = new ObservableCollection<Respuesta>();
+        }
         /// <summary>
         /// Constructor básico, solo necesita de un nombre para la tubería.
         /// </summary>
@@ -24,6 +39,8 @@ namespace Gestor_Procesos
         public Servidor(string nombreTuberia)
         {
             _nombreTuberia = nombreTuberia;
+            _registroPeticiones = new ObservableCollection<Peticion>();
+            _registroRespuestas = new ObservableCollection<Respuesta>();
         }
 
         /// <summary>
@@ -31,34 +48,44 @@ namespace Gestor_Procesos
         /// </summary>
         public void Iniciar()
         {
-            while (true)
+            _cts = new CancellationTokenSource();
+            while (!_cts.Token.IsCancellationRequested)
             {
                 try
                 {
-                    Console.WriteLine("[Servidor] Iniciado correctamente.\n");
+                    Log("[Servidor] Iniciado correctamente.\n");
                     EsperarCliente();
                     Peticion peticion = RecibirPeticion();
+                    EnUI(() => _registroPeticiones.Add(peticion));
                     // RegistrarPeticion(peticion);
                     EnviarRespuesta(peticion);
                     _pipeServer.WaitForPipeDrain();
                 }
                 catch (IOException ex)
                 {
-                    Console.WriteLine($"Se perdio la conexión: {ex.Message}");
+                    Log($"Se perdio la conexión: {ex.Message}");
                 }
                 catch (InvalidDataException ex)
                 {
-                    EnviarDatos(Respuesta.Error(ex.Message));
-                    Console.WriteLine($"Error en la petición: {ex.Message}");
+                    Respuesta respuesta = Respuesta.Error(ex.Message);
+                    EnUI(() => _registroRespuestas.Add(respuesta));
+                    EnviarDatos(respuesta);
+                    Log($"Error en la petición: {ex.Message}");
                 }
                 catch (NotImplementedException ex)
                 {
-                    EnviarDatos(Respuesta.Error(ex.Message));
-                    Console.WriteLine($"Error en la petición: {ex.Message}");
+                    Respuesta respuesta = Respuesta.Error(ex.Message);
+                    EnUI(() => _registroRespuestas.Add(respuesta));
+                    EnviarDatos(respuesta);
+                    Log($"Error en la petición: {ex.Message}");
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"fallo inexperado: {ex.Message}");
+                    Log($"fallo inexperado: {ex.Message}");
                 }
                 finally
                 {
@@ -73,12 +100,13 @@ namespace Gestor_Procesos
         /// </summary>
         private void EsperarCliente()
         {
-            _pipeServer = new NamedPipeServerStream(_nombreTuberia, PipeDirection.InOut);
-            Console.WriteLine($"[Servidor] Esperando conexión en '{_nombreTuberia}'...");
+            // Servidor con un solo cliente a la vez:
+            _pipeServer = new NamedPipeServerStream(_nombreTuberia, PipeDirection.InOut, 1);
+            Log($"[Servidor] Esperando conexión en '{_nombreTuberia}'...");
             // Esperamos a que un cliente se conecte:
-            _pipeServer.WaitForConnection();
+            _pipeServer.WaitForConnectionAsync(_cts.Token).GetAwaiter().GetResult();
 
-            Console.WriteLine("[Servidor] Cliente conectado.\n");
+            Log("[Servidor] Cliente conectado.\n");
 
             _reader = new StreamReader(_pipeServer);
             _writer = new StreamWriter(_pipeServer, leaveOpen: true) { AutoFlush = true };
@@ -116,10 +144,12 @@ namespace Gestor_Procesos
                     break;
                 case Operacion.ListarPrestamos:
                     var prestamos = _datos.Prestamos.ToList();
+                    _registroRespuestas.Add(Respuesta.Exito("Prestamos listados correctamente."));
                     EnviarDatos(prestamos);
                     break;
                 case Operacion.ListarEjemplaresDisponibles:
                     var ejemplaresDisponibles = _datos.Ejemplardisponibles.ToList();
+                    _registroRespuestas.Add(Respuesta.Exito("Ejemplares disponibles listados correctamente."));
                     EnviarDatos(ejemplaresDisponibles);
                     break;
                 case Operacion.Agregar:
@@ -203,6 +233,7 @@ namespace Gestor_Procesos
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Entidad '{entidad}' no implementada.");
             }
+            _registroRespuestas.Add(Respuesta.Exito($"{entidad} listados correctamente."));
         }
 
         private void Agregar(string entidad, JsonElement? datos)
@@ -252,7 +283,9 @@ namespace Gestor_Procesos
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Entidad '{entidad}' no implementada.");
             }
-            EnviarDatos(Respuesta.Exito($"{entidad} agregado correctamente."));
+            Respuesta respuesta = Respuesta.Exito($"{entidad} agregado correctamente.");
+            EnUI(() => _registroRespuestas.Add(respuesta));
+            EnviarDatos(respuesta);
         }
 
         private void Actualizar(string entidad, JsonElement? datos)
@@ -302,7 +335,9 @@ namespace Gestor_Procesos
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Entidad '{entidad}' no implementada.");
             }
-            EnviarDatos(Respuesta.Exito($"{entidad} actualizado correctamente."));
+            Respuesta respuesta = Respuesta.Exito($"{entidad} actualizado correctamente.");
+            EnUI(() => _registroRespuestas.Add(respuesta));
+            EnviarDatos(respuesta);
         }
 
         private void Eliminar(string entidad, JsonElement? datos)
@@ -352,7 +387,9 @@ namespace Gestor_Procesos
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Entidad '{entidad}' no implementada.");
             }
-            EnviarDatos(Respuesta.Exito($"{entidad} eliminado correctamente."));
+            Respuesta respuesta = Respuesta.Exito($"{entidad} eliminado correctamente.");
+            EnUI(() => _registroRespuestas.Add(respuesta));
+            EnviarDatos(respuesta);
         }
 
         /// <summary>
@@ -365,7 +402,7 @@ namespace Gestor_Procesos
             {
                 string jsonParaEnviar = JsonSerializer.Serialize(datos);
                 _writer.WriteLine(jsonParaEnviar);
-                Console.WriteLine("[Servidor] Datos enviados al CLIENTE.");
+                Log("[Servidor] Datos enviados al CLIENTE.");
             }
             catch (Exception ex)
             {
@@ -387,12 +424,15 @@ namespace Gestor_Procesos
             // Cerramos el servidor de named pypes:
             if (_pipeServer != null) _pipeServer.Dispose();
 
-            Console.WriteLine("[Servidor] Servidor cerrado.\n\n");
+            Log("[Servidor] Servidor cerrado.\n\n");
         }
 
         public void Detener()
         {
-            CerrarRecursos();
+            _cts.Cancel();
         }
+
+        private static void EnUI(Action accion) =>
+            Application.Current.Dispatcher.Invoke(accion);
     }
 }

@@ -20,6 +20,7 @@ namespace Modelos
         [JsonPropertyName("Datos")]
         public JsonElement? Datos { get; set; }
 
+        public Respuesta() { }
         private Respuesta(bool exito, string mensaje)
         {
             Resultado = exito;

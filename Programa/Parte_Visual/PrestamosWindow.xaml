@@ -70,7 +70,7 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Text="Ejemplar:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
-                <ComboBox x:Name="cmbEjemplar" Grid.Row="0" Grid.Column="1" Margin="5">
+                <ComboBox x:Name="cmbEjemplar" SelectedValuePath="Id" Grid.Row="0" Grid.Column="1" Margin="5">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -82,7 +82,7 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <TextBlock Text="Socio:" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center"/>
-                <ComboBox x:Name="cmbSocio" DisplayMemberPath="NombreCompleto" Grid.Row="0" Grid.Column="3" Margin="5"/>
+                <ComboBox x:Name="cmbSocio" SelectedValuePath="Id" DisplayMemberPath="NombreCompleto" Grid.Row="0" Grid.Column="3" Margin="5"/>
                 <TextBlock Text="F. préstamo:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center"/>
                 <DatePicker x:Name="dpFechaPrestamo" Grid.Row="1" Grid.Column="1" Margin="5"/>
                 <TextBlock Text="F. esperada entrega:" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center"/>

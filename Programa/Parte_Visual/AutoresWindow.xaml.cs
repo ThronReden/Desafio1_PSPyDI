@@ -47,17 +47,31 @@ namespace Parte_Visual
                 existente.Nombre = nombre;
                 existente.Apellidos = apellidos;
                 existente.Nacionalidad = nacionalidad;
-                Cliente.Instance().ActualizarAutor(existente);
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().ActualizarAutor(existente);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarAutores();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == existente.Id);
             }
             else
             {
                 int nuevoId = Cliente.Instance().ListarAutores().Count == 0 ? 1 : Cliente.Instance().ListarAutores().Max(x => x.Id) + 1;
                 var nuevo = new Autor { Id = nuevoId, Nombre = nombre, Apellidos = apellidos, Nacionalidad = nacionalidad };
-                Cliente.Instance().AgregarAutor(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().AgregarAutor(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarAutores();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 
@@ -77,11 +91,17 @@ namespace Parte_Visual
                 return;
             }
 
-            var r = MessageBox.Show($"¿Eliminar a {autor.Nombre} {autor.Apellidos}?", "Confirmar",
+            var r = MessageBox.Show($"¿Eliminar a {autor.NombreCompleto}?", "Confirmar",
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            Cliente.Instance().EliminarAutor(autor);
+            var respuesta = Cliente.Instance().EliminarAutor(autor);
+            if (respuesta.Resultado == Respuesta.ERROR)
+            {
+                MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            dgDatos.ItemsSource = Cliente.Instance().ListarAutores();
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

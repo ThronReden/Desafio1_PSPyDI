@@ -17,7 +17,7 @@ namespace Parte_Visual
         {
             if (dgDatos.SelectedItem is Ejemplar ej)
             {
-                cmbLibro.SelectedItem = ej.Libro;
+                cmbLibro.SelectedValue = ej.LibroId;
                 dpFechaIncorporacion.SelectedDate = ej.FechaIncorporacion;
             }
         }
@@ -40,11 +40,17 @@ namespace Parte_Visual
 
             if (dgDatos.SelectedItem is Ejemplar existente)
             {
-                existente.Libro = libro;
                 existente.LibroId = libro.Id;
                 existente.FechaIncorporacion = dpFechaIncorporacion.SelectedDate.Value;
-                Cliente.Instance().ActualizarEjemplar(existente);
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().ActualizarEjemplar(existente);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarEjemplares();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == existente.Id);
             }
             else
             {
@@ -52,14 +58,20 @@ namespace Parte_Visual
                 var nuevo = new Ejemplar
                 {
                     Id = nuevoId,
-                    Libro = libro,
                     LibroId = libro.Id,
                     FechaIncorporacion = dpFechaIncorporacion.SelectedDate.Value
                 };
-                Cliente.Instance().AgregarEjemplar(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().AgregarEjemplar(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarEjemplares();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 
@@ -83,7 +95,13 @@ namespace Parte_Visual
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            Cliente.Instance().EliminarEjemplar(ej);
+            var respuesta = Cliente.Instance().EliminarEjemplar(ej);
+            if (respuesta.Resultado == Respuesta.ERROR)
+            {
+                MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            dgDatos.ItemsSource = Cliente.Instance().ListarEjemplares();
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

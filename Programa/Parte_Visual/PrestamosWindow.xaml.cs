@@ -18,11 +18,12 @@ namespace Parte_Visual
         {
             if (dgDatos.SelectedItem is Prestamo p)
             {
-                cmbEjemplar.SelectedItem = p.Ejemplar;
-                cmbSocio.SelectedItem = p.Socio;
+                cmbEjemplar.SelectedValue = p.EjemplarId;
+                cmbSocio.SelectedValue = p.SocioId;
                 dpFechaPrestamo.SelectedDate = p.FechaPrestamo;
                 dpFechaEsperada.SelectedDate = p.FechaEsperada;
                 dpFechaEntrega.SelectedDate = p.FechaEntrega;
+                cmbEjemplar.IsEnabled = cmbSocio.IsEnabled = dpFechaPrestamo.IsEnabled = dpFechaEsperada.IsEnabled = false;
             }
         }
 
@@ -33,6 +34,7 @@ namespace Parte_Visual
             dpFechaPrestamo.SelectedDate = DateTime.Today;
             dpFechaEsperada.SelectedDate = DateTime.Today.AddDays(15);
             cmbEjemplar.Focus();
+            cmbEjemplar.IsEnabled = cmbSocio.IsEnabled = dpFechaPrestamo.IsEnabled = dpFechaEsperada.IsEnabled = true;
         }
 
         private void Guardar_Click(object sender, RoutedEventArgs e)
@@ -62,7 +64,7 @@ namespace Parte_Visual
 
             // Un ejemplar no puede estar prestado dos veces a la vez
             if (!fEntrega.HasValue &&
-                Cliente.Instance().ListarPrestamos().Any(p => p != actual && p.EjemplarId == ejemplar.Id && !p.FechaEntrega.HasValue))
+                Cliente.Instance().ListarPrestamos().Any(p => p.Id != actual?.Id && p.EjemplarId == ejemplar.Id && !p.FechaEntrega.HasValue))
             {
                 MessageBox.Show("Ese ejemplar ya está prestado y todavía no se ha devuelto.",
                                 "Ejemplar no disponible", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -71,9 +73,22 @@ namespace Parte_Visual
 
             if (actual != null)
             {
+                if (!fEntrega.HasValue)
+                {
+                    MessageBox.Show("No se puede devolver un prestamo si la fecha de entrega no está definida.",
+                        "Datos no validos", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 actual.FechaEntrega = fEntrega;
-                Cliente.Instance().Devolver(actual);
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().Devolver(actual);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarPrestamos();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == actual.Id);
             }
             else
             {
@@ -87,17 +102,22 @@ namespace Parte_Visual
                 var nuevo = new Prestamo
                 {
                     Id = nuevoId,
-                    Ejemplar = ejemplar,
                     EjemplarId = ejemplar.Id,
-                    Socio = socio,
                     SocioId = socio.Id,
                     FechaPrestamo = fPrestamo,
                     FechaEsperada = fEsperada
                 };
-                Cliente.Instance().Prestar(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().Prestar(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarPrestamos();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 

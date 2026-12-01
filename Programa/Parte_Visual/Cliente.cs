@@ -1,11 +1,13 @@
 ﻿using Modelos;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Windows;
 
 namespace Parte_Visual
@@ -16,10 +18,27 @@ namespace Parte_Visual
         private NamedPipeClientStream _pipeClient;
         private StreamReader _reader;
         private StreamWriter _writer;
-        private static readonly JsonSerializerOptions _opciones = new()
+        private static readonly JsonSerializerOptions _opcionesRecibir = new()
         {
             PropertyNameCaseInsensitive = true,
             ReferenceHandler = ReferenceHandler.IgnoreCycles
+        };
+        private static readonly JsonSerializerOptions _opcionesEnvio = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver
+            {
+                Modifiers =
+        {
+            ti =>
+            {
+                if (ti.Kind != JsonTypeInfoKind.Object) return;
+                foreach (var p in ti.Properties.ToList())
+                    if (p.AttributeProvider?.IsDefined(typeof(InversePropertyAttribute), true) == true)
+                        ti.Properties.Remove(p);
+            }
+        }
+            }
         };
 
         // COSAS PARA COMUNICACION CON UIs
@@ -72,7 +91,7 @@ namespace Parte_Visual
             {
                 Operacion = Operacion,
                 Entidad = Entidad,
-                Datos = Datos == null ? null : JsonSerializer.SerializeToElement(Datos, _opciones)
+                Datos = Datos == null ? null : JsonSerializer.SerializeToElement(Datos, _opcionesEnvio)
             });
 
         private void Conectar()
@@ -91,7 +110,7 @@ namespace Parte_Visual
 
         private void EnviarPeticion(Peticion peticion)
         {
-            string jsonParaEnviar = JsonSerializer.Serialize(peticion, _opciones);
+            string jsonParaEnviar = JsonSerializer.Serialize(peticion, _opcionesEnvio);
             _writer.WriteLine(jsonParaEnviar);
             Log("[Cliente] Petición enviada al SERVIDOR.");
         }
@@ -105,7 +124,7 @@ namespace Parte_Visual
                 throw new InvalidDataException("[Cliente] ERROR: Respuesta vacia.");
             }
             Log("[Cliente] Respuesta recibida del SERVIDOR.");
-            return JsonSerializer.Deserialize<Respuesta>(jsonRecibido, _opciones)
+            return JsonSerializer.Deserialize<Respuesta>(jsonRecibido, _opcionesRecibir)
                 ?? throw new InvalidDataException("[Cliente] ERROR: Respuesta nula.");
         }
 
@@ -118,7 +137,7 @@ namespace Parte_Visual
             }
             if (respuesta.Datos is not JsonElement json)
                 return new List<T>();
-            return json.Deserialize<List<T>>(_opciones) ?? new List<T>();
+            return json.Deserialize<List<T>>(_opcionesRecibir) ?? new List<T>();
         }
 
         public List<Autor> ListarAutores() =>

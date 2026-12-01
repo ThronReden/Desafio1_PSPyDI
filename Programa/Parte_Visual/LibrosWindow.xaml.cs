@@ -12,7 +12,7 @@ namespace Parte_Visual
             InitializeComponent();
             dgDatos.ItemsSource = Cliente.Instance().ListarLibros();
             cmbAutor.ItemsSource = Cliente.Instance().ListarAutores();
-            cmbGenero.ItemsSource = Enum.GetValues(typeof(aaaaaaaaaa));
+            cmbGenero.ItemsSource = Enum.GetValues(typeof(Genero));
         }
 
         private void dgDatos_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -20,9 +20,12 @@ namespace Parte_Visual
             if (dgDatos.SelectedItem is Libro l)
             {
                 txtTitulo.Text = l.Titulo;
-                cmbAutor.SelectedItem = l.Autor;
+                cmbAutor.SelectedValue = l.AutorId;
                 txtISBN.Text = l.Isbn;
-                cmbGenero.SelectedItem = l.Genero;
+                if (Enum.TryParse<Genero>(l.Genero, out var g))
+                    cmbGenero.SelectedItem = g;
+                else
+                    cmbGenero.SelectedItem = null;
                 dpFechaPublicacion.SelectedDate = l.FechaPublicacion;
                 txtEdicion.Text = l.Edicion?.ToString() ?? "";
                 txtEditorial.Text = l.Editorial;
@@ -54,7 +57,7 @@ namespace Parte_Visual
             var actual = dgDatos.SelectedItem as Libro;
 
             // El ISBN es único
-            if (isbn.Length > 0 && Cliente.Instance().ListarLibros().Any(l => l != actual && l.Isbn == isbn))
+            if (isbn.Length > 0 && Cliente.Instance().ListarLibros().Any(l => l.Id != actual?.Id && l.Isbn == isbn))
             {
                 MessageBox.Show("Ya existe un libro con ese ISBN.", "ISBN repetido",
                                 MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -64,15 +67,21 @@ namespace Parte_Visual
             if (actual != null)
             {
                 actual.Titulo = titulo;
-                actual.Autor = autor;
                 actual.AutorId = autor.Id;
                 actual.Isbn = isbn.Length == 0 ? null : isbn;
-                actual.Genero = genero;
+                actual.Genero = genero.ToString();
                 actual.FechaPublicacion = dpFechaPublicacion.SelectedDate.Value;
-                actual.Edicion = edicion;
+                actual.Edicion = edicion.Length == 0 ? null : edicion;
                 actual.Editorial = editorial.Length == 0 ? null : editorial;
-                Cliente.Instance().ActualizarLibro(actual);
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().ActualizarLibro(actual);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarLibros();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == actual.Id);
             }
             else
             {
@@ -81,18 +90,24 @@ namespace Parte_Visual
                 {
                     Id = nuevoId,
                     Titulo = titulo,
-                    Autor = autor,
                     AutorId = autor.Id,
                     Isbn = isbn.Length == 0 ? null : isbn,
-                    Genero = genero,
+                    Genero = genero.ToString(),
                     FechaPublicacion = dpFechaPublicacion.SelectedDate.Value,
-                    Edicion = edicion,
+                    Edicion = edicion.Length == 0 ? null : edicion,
                     Editorial = editorial.Length == 0 ? null : editorial
                 };
-                Cliente.Instance().AgregarLibro(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().AgregarLibro(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarLibros();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 
@@ -116,7 +131,13 @@ namespace Parte_Visual
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            Cliente.Instance().EliminarLibro(libro);
+            var respuesta = Cliente.Instance().EliminarLibro(libro);
+            if (respuesta.Resultado == Respuesta.ERROR)
+            {
+                MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            dgDatos.ItemsSource = Cliente.Instance().ListarLibros();
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

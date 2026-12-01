@@ -64,7 +64,7 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Text="Libro:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
-                <ComboBox x:Name="cmbLibro" DisplayMemberPath="Titulo" Grid.Row="0" Grid.Column="1" Margin="5"/>
+                <ComboBox x:Name="cmbLibro" SelectedValuePath="Id" DisplayMemberPath="Titulo" Grid.Row="0" Grid.Column="1" Margin="5"/>
                 <TextBlock Text="F. incorporación:" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center"/>
                 <DatePicker x:Name="dpFechaIncorporacion" Grid.Row="0" Grid.Column="3" Margin="5"/>
 

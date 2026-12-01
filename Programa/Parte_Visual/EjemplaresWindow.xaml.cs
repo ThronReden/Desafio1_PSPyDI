@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using Modelos;
 
 namespace Parte_Visual
 {
@@ -8,15 +9,15 @@ namespace Parte_Visual
         public EjemplaresWindow()
         {
             InitializeComponent();
-            dgDatos.ItemsSource = DatosBiblioteca.Ejemplares;
-            cmbLibro.ItemsSource = DatosBiblioteca.Libros;
+            dgDatos.ItemsSource = Cliente.Instance().ListarEjemplares();
+            cmbLibro.ItemsSource = Cliente.Instance().ListarLibros();
         }
 
         private void dgDatos_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (dgDatos.SelectedItem is Ejemplar ej)
             {
-                cmbLibro.SelectedItem = ej.Libro;
+                cmbLibro.SelectedValue = ej.LibroId;
                 dpFechaIncorporacion.SelectedDate = ej.FechaIncorporacion;
             }
         }
@@ -39,25 +40,38 @@ namespace Parte_Visual
 
             if (dgDatos.SelectedItem is Ejemplar existente)
             {
-                existente.Libro = libro;
                 existente.LibroId = libro.Id;
                 existente.FechaIncorporacion = dpFechaIncorporacion.SelectedDate.Value;
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().ActualizarEjemplar(existente);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarEjemplares();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == existente.Id);
             }
             else
             {
-                int nuevoId = DatosBiblioteca.Ejemplares.Count == 0 ? 1 : DatosBiblioteca.Ejemplares.Max(x => x.Id) + 1;
+                int nuevoId = Cliente.Instance().ListarEjemplares().Count == 0 ? 1 : Cliente.Instance().ListarEjemplares().Max(x => x.Id) + 1;
                 var nuevo = new Ejemplar
                 {
                     Id = nuevoId,
-                    Libro = libro,
                     LibroId = libro.Id,
                     FechaIncorporacion = dpFechaIncorporacion.SelectedDate.Value
                 };
-                DatosBiblioteca.Ejemplares.Add(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().AgregarEjemplar(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarEjemplares();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 
@@ -70,7 +84,7 @@ namespace Parte_Visual
                 return;
             }
 
-            if (DatosBiblioteca.Prestamos.Any(p => p.EjemplarId == ej.Id))
+            if (Cliente.Instance().ListarPrestamos().Any(p => p.EjemplarId == ej.Id))
             {
                 MessageBox.Show("No se puede eliminar un ejemplar que tiene préstamos registrados.",
                                 "Eliminar", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -81,7 +95,13 @@ namespace Parte_Visual
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            DatosBiblioteca.Ejemplares.Remove(ej);
+            var respuesta = Cliente.Instance().EliminarEjemplar(ej);
+            if (respuesta.Resultado == Respuesta.ERROR)
+            {
+                MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            dgDatos.ItemsSource = Cliente.Instance().ListarEjemplares();
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

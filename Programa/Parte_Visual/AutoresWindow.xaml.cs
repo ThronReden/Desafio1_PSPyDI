@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using Modelos;
 
 namespace Parte_Visual
 {
@@ -8,7 +9,7 @@ namespace Parte_Visual
         public AutoresWindow()
         {
             InitializeComponent();
-            dgDatos.ItemsSource = DatosBiblioteca.Autores;
+            dgDatos.ItemsSource = Cliente.Instance().ListarAutores();
         }
 
         private void dgDatos_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -46,16 +47,31 @@ namespace Parte_Visual
                 existente.Nombre = nombre;
                 existente.Apellidos = apellidos;
                 existente.Nacionalidad = nacionalidad;
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().ActualizarAutor(existente);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarAutores();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == existente.Id);
             }
             else
             {
-                int nuevoId = DatosBiblioteca.Autores.Count == 0 ? 1 : DatosBiblioteca.Autores.Max(x => x.Id) + 1;
+                int nuevoId = Cliente.Instance().ListarAutores().Count == 0 ? 1 : Cliente.Instance().ListarAutores().Max(x => x.Id) + 1;
                 var nuevo = new Autor { Id = nuevoId, Nombre = nombre, Apellidos = apellidos, Nacionalidad = nacionalidad };
-                DatosBiblioteca.Autores.Add(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().AgregarAutor(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarAutores();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 
@@ -68,7 +84,7 @@ namespace Parte_Visual
                 return;
             }
 
-            if (DatosBiblioteca.Libros.Any(l => l.AutorId == autor.Id))
+            if (Cliente.Instance().ListarLibros().Any(l => l.AutorId == autor.Id))
             {
                 MessageBox.Show("No se puede eliminar un autor que tiene libros registrados.",
                                 "Eliminar", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -79,7 +95,13 @@ namespace Parte_Visual
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            DatosBiblioteca.Autores.Remove(autor);
+            var respuesta = Cliente.Instance().EliminarAutor(autor);
+            if (respuesta.Resultado == Respuesta.ERROR)
+            {
+                MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            dgDatos.ItemsSource = Cliente.Instance().ListarAutores();
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

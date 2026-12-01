@@ -162,7 +162,7 @@ namespace Gestor_Procesos
                     Listar(peticion.Entidad);
                     break;
                 case Operacion.ListarPrestamos:
-                    var prestamos = _datos.Prestamos.ToList();
+                    var prestamos = _datos.Prestamos.Include(p => p.Socio).Include(p => p.Ejemplar).ThenInclude(e => e.Libro).ToList();
                     respuesta = Respuesta.Exito("Prestamos listados correctamente.", JsonSerializer.SerializeToElement(prestamos, _opciones));
                     break;
                 case Operacion.ListarEjemplaresDisponibles:
@@ -246,12 +246,12 @@ namespace Gestor_Procesos
                     break;
                 case "Ejemplar":
                 case "Ejemplares":
-                    var ejemplares = _datos.Ejemplares.ToList();
+                    var ejemplares = _datos.Ejemplares.Include(e => e.Libro).Include(e => e.Prestamos).ToList();
                     respuesta = Respuesta.Exito("Ejemplares listados correctamente.", JsonSerializer.SerializeToElement(ejemplares, _opciones));
                     break;
                 case "Libro":
                 case "Libros":
-                    var libros = _datos.Libros.ToList();
+                    var libros = _datos.Libros.Include(l => l.Autor).ToList();
                     respuesta = Respuesta.Exito("Libros listados correctamente.", JsonSerializer.SerializeToElement(libros, _opciones));
                     break;
                 case "Socio":

@@ -178,5 +178,11 @@ namespace Parte_Visual
             // Cerramos el servidor de named pypes:
             if (_pipeClient != null) _pipeClient.Dispose();
         }
+
+        private static Cliente _instance = new Cliente();
+        public static Cliente Instance()
+        {
+            return _instance;
+        }
     }
 }

@@ -1,8 +1,10 @@
-﻿using Modelos;
+﻿using Microsoft.EntityFrameworkCore;
+using Modelos;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.IO.Pipes;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 
 namespace Gestor_Procesos
@@ -13,15 +15,21 @@ namespace Gestor_Procesos
         private NamedPipeServerStream _pipeServer;
         private StreamReader _reader;
         private StreamWriter _writer;
+        private BibliotecaContext _datos { get; set; }
         private CancellationTokenSource _cts;
+        private static readonly JsonSerializerOptions _opciones = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            ReferenceHandler = ReferenceHandler.IgnoreCycles
+        };
 
-        // COSAS DE LA UI
+        // COSAS PARA COMUNICACION CON UIs
         public ObservableCollection<Peticion> _registroPeticiones { get; set; }
         public ObservableCollection<Respuesta> _registroRespuestas { get; set; }
         public event Action<string> Mensaje;
         private void Log(string texto) => Mensaje?.Invoke(texto.Trim());
-
-        private BibliotecaContext _datos { get; set; }
+        private static void EnUI(Action accion) =>
+            Application.Current.Dispatcher?.Invoke(accion);
 
         public Servidor()
         {
@@ -44,35 +52,41 @@ namespace Gestor_Procesos
             _registroPeticiones = new ObservableCollection<Peticion>();
             _registroRespuestas = new ObservableCollection<Respuesta>();
             _cts = new CancellationTokenSource();
+            Log("[Servidor] Iniciado correctamente.\n");
             while (!_cts.Token.IsCancellationRequested)
             {
                 try
                 {
-                    Log("[Servidor] Iniciado correctamente.\n");
                     EsperarCliente();
                     Peticion peticion = RecibirPeticion();
                     EnUI(() => _registroPeticiones.Add(peticion));
                     // RegistrarPeticion(peticion);
                     EnviarRespuesta(peticion);
-                    _pipeServer.WaitForPipeDrain();
                 }
                 catch (IOException ex)
                 {
-                    Log($"Se perdio la conexión: {ex.Message}");
+                    Log($"[Servidor] Se perdio la conexión: {ex.Message}");
+                    Thread.Sleep(300);
                 }
                 catch (InvalidDataException ex)
                 {
-                    Respuesta respuesta = Respuesta.Error(ex.Message);
-                    EnUI(() => _registroRespuestas.Add(respuesta));
-                    EnviarDatos(respuesta);
-                    Log($"Error en la petición: {ex.Message}");
+                    IntentarResponderError(ex.Message);
+                    Log($"[Servidor] Error en la petición: {ex.Message}");
                 }
                 catch (NotImplementedException ex)
                 {
-                    Respuesta respuesta = Respuesta.Error(ex.Message);
-                    EnUI(() => _registroRespuestas.Add(respuesta));
-                    EnviarDatos(respuesta);
-                    Log($"Error en la petición: {ex.Message}");
+                    IntentarResponderError(ex.Message);
+                    Log($"[Servidor] Error en la petición: {ex.Message}");
+                }
+                catch (JsonException ex)
+                {
+                    IntentarResponderError(ex.Message);
+                    Log($"[Servidor] Error en la petición: {ex.Message}");
+                }
+                catch (DbUpdateException ex)
+                {
+                    IntentarResponderError($"Error de la base de datos: {ex.InnerException?.Message ?? ex.Message}");
+                    Log($"[Servidor] Error en la petición: {ex.Message}");
                 }
                 catch (OperationCanceledException)
                 {
@@ -80,13 +94,29 @@ namespace Gestor_Procesos
                 }
                 catch (Exception ex)
                 {
-                    Log($"fallo inexperado: {ex.Message}");
+                    IntentarResponderError($"Fallo inesperado: {ex.Message}");
+                    Log($"[Servidor] Fallo inesperado: {ex.Message}");
                 }
                 finally
                 {
                     // SIEMPRE finalizamos el proceso liberando los recursos
                     CerrarRecursos();
                 }
+            }
+            _cts.Dispose();
+        }
+
+        private void IntentarResponderError(string mensaje)
+        {
+            try
+            {
+                Respuesta respuesta = Respuesta.Error(mensaje);
+                EnUI(() => _registroRespuestas.Add(respuesta));
+                EnviarDatos(respuesta);
+            }
+            catch (Exception innerEx)
+            {
+                Log($"[Servidor] Error al intentar responder al cliente: {innerEx.Message}");
             }
         }
 
@@ -96,11 +126,10 @@ namespace Gestor_Procesos
         private void EsperarCliente()
         {
             // Servidor con un solo cliente a la vez:
-            _pipeServer = new NamedPipeServerStream(_nombreTuberia, PipeDirection.InOut, 1);
+            _pipeServer = new NamedPipeServerStream(_nombreTuberia, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
             Log($"[Servidor] Esperando conexión en '{_nombreTuberia}'...");
             // Esperamos a que un cliente se conecte:
             _pipeServer.WaitForConnectionAsync(_cts.Token).GetAwaiter().GetResult();
-
             Log("[Servidor] Cliente conectado.\n");
 
             _reader = new StreamReader(_pipeServer);
@@ -110,20 +139,14 @@ namespace Gestor_Procesos
 
         private Peticion RecibirPeticion()
         {
-            try
-            {
-                string jsonRecibido = _reader.ReadLine();
+            string jsonRecibido = _reader.ReadLine();
 
-                if (string.IsNullOrEmpty(jsonRecibido))
-                {
-                    throw new InvalidDataException("[Servidor] ERROR: Peticion vacia.");
-                }
-                return JsonSerializer.Deserialize<Peticion>(jsonRecibido);
-            }
-            catch (Exception ex)
+            if (string.IsNullOrEmpty(jsonRecibido))
             {
-                throw;
+                throw new InvalidDataException("[Servidor] ERROR: Peticion vacia.");
             }
+            return JsonSerializer.Deserialize<Peticion>(jsonRecibido, _opciones)
+                ?? throw new InvalidDataException("[Servidor] ERROR: Peticion nula.");
         }
 
         private void EnviarRespuesta(Peticion peticion)
@@ -140,11 +163,11 @@ namespace Gestor_Procesos
                     break;
                 case Operacion.ListarPrestamos:
                     var prestamos = _datos.Prestamos.ToList();
-                    respuesta = Respuesta.Exito("Prestamos listados correctamente.", JsonSerializer.SerializeToElement(prestamos));
+                    respuesta = Respuesta.Exito("Prestamos listados correctamente.", JsonSerializer.SerializeToElement(prestamos, _opciones));
                     break;
                 case Operacion.ListarEjemplaresDisponibles:
                     var ejemplaresDisponibles = _datos.Ejemplardisponibles.ToList();
-                    respuesta = Respuesta.Exito("Ejemplares disponibles listados correctamente.", JsonSerializer.SerializeToElement(ejemplaresDisponibles));
+                    respuesta = Respuesta.Exito("Ejemplares disponibles listados correctamente.", JsonSerializer.SerializeToElement(ejemplaresDisponibles, _opciones));
                     break;
                 case Operacion.Agregar:
                     if (string.IsNullOrEmpty(peticion.Entidad))
@@ -184,18 +207,20 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var prestamo = JsonSerializer.Deserialize<Prestamo>(peticion.Datos.ToString());
+                    var prestamo = JsonSerializer.Deserialize<Prestamo>(peticion.Datos.ToString(), _opciones);
                     _datos.Prestamos.Add(prestamo);
                     _datos.SaveChanges();
+                    respuesta = Respuesta.Exito("Prestamo realizado correctamente.");
                     break;
                 case Operacion.Devolver:
                     if (peticion.Datos == null)
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var prestamoDevolver = JsonSerializer.Deserialize<Prestamo>(peticion.Datos.ToString());
+                    var prestamoDevolver = JsonSerializer.Deserialize<Prestamo>(peticion.Datos.ToString(), _opciones);
                     _datos.Prestamos.Update(prestamoDevolver);
                     _datos.SaveChanges();
+                    respuesta = Respuesta.Exito("Prestamo devuelto correctamente.");
                     break;
                 case Operacion.Desconocida:
                     throw new InvalidDataException("[Servidor] ERROR: Operación desconocida.");
@@ -214,21 +239,25 @@ namespace Gestor_Procesos
             Respuesta respuesta = null;
             switch (entidad)
             {
+                case "Autor":
                 case "Autores":
                     var autores = _datos.Autores.ToList();
-                    respuesta = Respuesta.Exito("Autores listados correctamente.", JsonSerializer.SerializeToElement(autores));
+                    respuesta = Respuesta.Exito("Autores listados correctamente.", JsonSerializer.SerializeToElement(autores, _opciones));
                     break;
+                case "Ejemplar":
                 case "Ejemplares":
                     var ejemplares = _datos.Ejemplares.ToList();
-                    respuesta = Respuesta.Exito("Ejemplares listados correctamente.", JsonSerializer.SerializeToElement(ejemplares));
+                    respuesta = Respuesta.Exito("Ejemplares listados correctamente.", JsonSerializer.SerializeToElement(ejemplares, _opciones));
                     break;
+                case "Libro":
                 case "Libros":
                     var libros = _datos.Libros.ToList();
-                    respuesta = Respuesta.Exito("Libros listados correctamente.", JsonSerializer.SerializeToElement(libros));
+                    respuesta = Respuesta.Exito("Libros listados correctamente.", JsonSerializer.SerializeToElement(libros, _opciones));
                     break;
+                case "Socio":
                 case "Socios":
                     var socios = _datos.Socios.ToList();
-                    respuesta = Respuesta.Exito("Socios listados correctamente.", JsonSerializer.SerializeToElement(socios));
+                    respuesta = Respuesta.Exito("Socios listados correctamente.", JsonSerializer.SerializeToElement(socios, _opciones));
                     break;
                 default:
                     throw new NotImplementedException($"[Servidor] ERROR: Entidad '{entidad}' no implementada.");
@@ -250,7 +279,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var autor = JsonSerializer.Deserialize<Autor>(datos.ToString());
+                    var autor = JsonSerializer.Deserialize<Autor>(datos.ToString(), _opciones);
                     _datos.Autores.Add(autor);
                     _datos.SaveChanges();
                     break;
@@ -260,7 +289,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var ejemplar = JsonSerializer.Deserialize<Ejemplar>(datos.ToString());
+                    var ejemplar = JsonSerializer.Deserialize<Ejemplar>(datos.ToString(), _opciones);
                     _datos.Ejemplares.Add(ejemplar);
                     _datos.SaveChanges();
                     break;
@@ -270,7 +299,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var libro = JsonSerializer.Deserialize<Libro>(datos.ToString());
+                    var libro = JsonSerializer.Deserialize<Libro>(datos.ToString(), _opciones);
                     _datos.Libros.Add(libro);
                     _datos.SaveChanges();
                     break;
@@ -280,7 +309,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var socio = JsonSerializer.Deserialize<Socio>(datos.ToString());
+                    var socio = JsonSerializer.Deserialize<Socio>(datos.ToString(), _opciones);
                     _datos.Socios.Add(socio);
                     _datos.SaveChanges();
                     break;
@@ -302,7 +331,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var autor = JsonSerializer.Deserialize<Autor>(datos.ToString());
+                    var autor = JsonSerializer.Deserialize<Autor>(datos.ToString(), _opciones);
                     _datos.Autores.Update(autor);
                     _datos.SaveChanges();
                     break;
@@ -312,7 +341,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var ejemplar = JsonSerializer.Deserialize<Ejemplar>(datos.ToString());
+                    var ejemplar = JsonSerializer.Deserialize<Ejemplar>(datos.ToString(), _opciones);
                     _datos.Ejemplares.Update(ejemplar);
                     _datos.SaveChanges();
                     break;
@@ -322,7 +351,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var libro = JsonSerializer.Deserialize<Libro>(datos.ToString());
+                    var libro = JsonSerializer.Deserialize<Libro>(datos.ToString(), _opciones);
                     _datos.Libros.Update(libro);
                     _datos.SaveChanges();
                     break;
@@ -332,7 +361,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var socio = JsonSerializer.Deserialize<Socio>(datos.ToString());
+                    var socio = JsonSerializer.Deserialize<Socio>(datos.ToString(), _opciones);
                     _datos.Socios.Update(socio);
                     _datos.SaveChanges();
                     break;
@@ -354,7 +383,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var autor = JsonSerializer.Deserialize<Autor>(datos.ToString());
+                    var autor = JsonSerializer.Deserialize<Autor>(datos.ToString(), _opciones);
                     _datos.Autores.Remove(autor);
                     _datos.SaveChanges();
                     break;
@@ -364,7 +393,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var ejemplar = JsonSerializer.Deserialize<Ejemplar>(datos.ToString());
+                    var ejemplar = JsonSerializer.Deserialize<Ejemplar>(datos.ToString(), _opciones);
                     _datos.Ejemplares.Remove(ejemplar);
                     _datos.SaveChanges();
                     break;
@@ -374,7 +403,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var libro = JsonSerializer.Deserialize<Libro>(datos.ToString());
+                    var libro = JsonSerializer.Deserialize<Libro>(datos.ToString(), _opciones);
                     _datos.Libros.Remove(libro);
                     _datos.SaveChanges();
                     break;
@@ -384,7 +413,7 @@ namespace Gestor_Procesos
                     {
                         throw new InvalidDataException("[Servidor] ERROR: Datos no definidos.");
                     }
-                    var socio = JsonSerializer.Deserialize<Socio>(datos.ToString());
+                    var socio = JsonSerializer.Deserialize<Socio>(datos.ToString(), _opciones);
                     _datos.Socios.Remove(socio);
                     _datos.SaveChanges();
                     break;
@@ -402,16 +431,9 @@ namespace Gestor_Procesos
         /// <param name="lecturas"></param>
         private void EnviarDatos(Respuesta respuesta)
         {
-            try
-            {
-                string jsonParaEnviar = JsonSerializer.Serialize(respuesta);
-                _writer.WriteLine(jsonParaEnviar);
-                Log("[Servidor] Datos enviados al CLIENTE.");
-            }
-            catch (Exception ex)
-            {
-                throw;
-            }
+            string jsonParaEnviar = JsonSerializer.Serialize(respuesta, _opciones);
+            _writer.WriteLine(jsonParaEnviar);
+            Log("[Servidor] Datos enviados al cliente.");
         }
 
         /// <summary>
@@ -419,29 +441,16 @@ namespace Gestor_Procesos
         /// </summary>
         private void CerrarRecursos()
         {
-            // Descartamos el contexto de datos:
+            // Si el cliente sigue conectado, esperamos a que termine de leer:
+            try { if (_pipeServer != null && _pipeServer.IsConnected)  _pipeServer.WaitForPipeDrain(); } catch (IOException) { }
+            // Descartamos el contexto de la base de datos:
             if (_datos != null) _datos.Dispose();
             // Cerramos nuestra via de escritura:
-            if (_writer != null) _writer.Dispose();
+            try { if (_writer != null) _writer.Dispose(); } catch (IOException) { }
             // Cerramos nuestra via de lectura:
-            if (_reader != null) _reader.Dispose();
+            try { if (_reader != null) _reader.Dispose(); } catch (IOException) { }
             // Cerramos el servidor de named pypes:
             if (_pipeServer != null) _pipeServer.Dispose();
-            // Descartamos el token de cancelación:
-            if (_cts != null) _cts.Dispose();
-            // Limpiamos el registros de peticiones:
-            if (_registroPeticiones != null)
-            {
-                _registroPeticiones.Clear();
-                _registroPeticiones = null;
-            }
-            // Limpiamos el registro de respuestas:
-            if (_registroRespuestas != null) {
-                _registroRespuestas.Clear();
-                _registroRespuestas = null;
-            }
-
-            Log("[Servidor] Servidor cerrado.\n\n");
         }
 
         public void Detener()
@@ -449,7 +458,5 @@ namespace Gestor_Procesos
             _cts.Cancel();
         }
 
-        private static void EnUI(Action accion) =>
-            Application.Current.Dispatcher.Invoke(accion);
     }
 }

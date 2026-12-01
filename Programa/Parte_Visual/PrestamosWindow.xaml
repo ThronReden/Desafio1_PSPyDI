@@ -42,7 +42,7 @@
                     <DataGridTextColumn Header="Ej." Binding="{Binding EjemplarId}" Width="40"/>
                     <DataGridTextColumn Header="Socio" Binding="{Binding Socio.NombreCompleto, Mode=OneWay}" Width="*"/>
                     <DataGridTextColumn Header="F. préstamo" Binding="{Binding FechaPrestamo, StringFormat=d}" Width="100"/>
-                    <DataGridTextColumn Header="F. esperada" Binding="{Binding FechaEsperadaEntrega, StringFormat=d}" Width="100"/>
+                    <DataGridTextColumn Header="F. esperada" Binding="{Binding FechaEsperada, StringFormat=d}" Width="100"/>
                     <DataGridTextColumn Header="F. entrega" Binding="{Binding FechaEntrega, StringFormat=d}" Width="100"/>
                     <DataGridTextColumn Header="Estado" Binding="{Binding Estado, Mode=OneWay}" Width="90"/>
                 </DataGrid.Columns>

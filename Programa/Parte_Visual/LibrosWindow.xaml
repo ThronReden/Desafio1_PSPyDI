@@ -40,7 +40,7 @@
                     <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="45"/>
                     <DataGridTextColumn Header="Título" Binding="{Binding Titulo}" Width="*"/>
                     <DataGridTextColumn Header="Autor" Binding="{Binding Autor.NombreCompleto, Mode=OneWay}" Width="*"/>
-                    <DataGridTextColumn Header="ISBN" Binding="{Binding ISBN}" Width="140"/>
+                    <DataGridTextColumn Header="ISBN" Binding="{Binding Isbn}" Width="140"/>
                     <DataGridTextColumn Header="Género" Binding="{Binding Genero}" Width="90"/>
                     <DataGridTextColumn Header="F. publicación" Binding="{Binding FechaPublicacion, StringFormat=d}" Width="110"/>
                     <DataGridTextColumn Header="Edición" Binding="{Binding Edicion}" Width="65"/>

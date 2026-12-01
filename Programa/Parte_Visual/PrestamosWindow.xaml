@@ -103,9 +103,6 @@
                     <Button Content="Guardar" Width="90" Margin="0,0,10,0"
                             Click="Guardar_Click" Background="#27AE60" Foreground="White" FontWeight="Bold"/>
 
-                    <Button Content="Eliminar" Width="90" Margin="0,0,10,0"
-                            Click="Eliminar_Click" Background="#E74C3C" Foreground="White" FontWeight="Bold"/>
-
                     <Button Content="Volver" Width="90" Click="Volver_Click"/>
                 </StackPanel>
             </Grid>

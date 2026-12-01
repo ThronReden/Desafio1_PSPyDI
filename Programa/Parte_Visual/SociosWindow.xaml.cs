@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using Modelos;
 
 namespace Parte_Visual
 {
@@ -8,7 +9,7 @@ namespace Parte_Visual
         public SociosWindow()
         {
             InitializeComponent();
-            dgDatos.ItemsSource = DatosBiblioteca.Socios;
+            dgDatos.ItemsSource = Cliente.Instance().ListarSocios();
         }
 
         private void dgDatos_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -45,11 +46,12 @@ namespace Parte_Visual
                 existente.Nombre = nombre;
                 existente.Apellidos = apellidos;
                 existente.FechaNacimiento = dpFechaNacimiento.SelectedDate.Value;
+                Cliente.Instance().ActualizarSocio(existente);
                 dgDatos.Items.Refresh();
             }
             else
             {
-                int nuevoId = DatosBiblioteca.Socios.Count == 0 ? 1 : DatosBiblioteca.Socios.Max(x => x.Id) + 1;
+                int nuevoId = Cliente.Instance().ListarSocios().Count == 0 ? 1 : Cliente.Instance().ListarSocios().Max(x => x.Id) + 1;
                 var nuevo = new Socio
                 {
                     Id = nuevoId,
@@ -57,7 +59,7 @@ namespace Parte_Visual
                     Apellidos = apellidos,
                     FechaNacimiento = dpFechaNacimiento.SelectedDate.Value
                 };
-                DatosBiblioteca.Socios.Add(nuevo);
+                Cliente.Instance().AgregarSocio(nuevo);
                 dgDatos.Items.Refresh();
                 dgDatos.SelectedItem = nuevo;
                 dgDatos.ScrollIntoView(nuevo);
@@ -73,18 +75,18 @@ namespace Parte_Visual
                 return;
             }
 
-            if (DatosBiblioteca.Prestamos.Any(p => p.SocioId == socio.Id))
+            if (Cliente.Instance().ListarPrestamos().Any(p => p.SocioId == socio.Id))
             {
                 MessageBox.Show("No se puede eliminar un socio que tiene préstamos registrados.",
                                 "Eliminar", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            var r = MessageBox.Show($"¿Eliminar a {socio.NombreCompleto}?", "Confirmar",
+            var r = MessageBox.Show($"¿Eliminar a {socio.Nombre} {socio.Apellidos}?", "Confirmar",
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            DatosBiblioteca.Socios.Remove(socio);
+            Cliente.Instance().EliminarSocio(socio);
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

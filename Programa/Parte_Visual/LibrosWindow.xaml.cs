@@ -1,5 +1,7 @@
-﻿using System.Windows;
+﻿using Modelos;
+using System.Windows;
 using System.Windows.Controls;
+using Modelos;
 
 namespace Parte_Visual
 {
@@ -8,9 +10,9 @@ namespace Parte_Visual
         public LibrosWindow()
         {
             InitializeComponent();
-            dgDatos.ItemsSource = DatosBiblioteca.Libros;
-            cmbAutor.ItemsSource = DatosBiblioteca.Autores;
-            cmbGenero.ItemsSource = Enum.GetValues(typeof(Genero));
+            dgDatos.ItemsSource = Cliente.Instance().ListarLibros();
+            cmbAutor.ItemsSource = Cliente.Instance().ListarAutores();
+            cmbGenero.ItemsSource = Enum.GetValues(typeof(aaaaaaaaaa));
         }
 
         private void dgDatos_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -19,7 +21,7 @@ namespace Parte_Visual
             {
                 txtTitulo.Text = l.Titulo;
                 cmbAutor.SelectedItem = l.Autor;
-                txtISBN.Text = l.ISBN;
+                txtISBN.Text = l.Isbn;
                 cmbGenero.SelectedItem = l.Genero;
                 dpFechaPublicacion.SelectedDate = l.FechaPublicacion;
                 txtEdicion.Text = l.Edicion?.ToString() ?? "";
@@ -39,6 +41,7 @@ namespace Parte_Visual
             string titulo = txtTitulo.Text.Trim();
             string isbn = txtISBN.Text.Trim();
             string editorial = txtEditorial.Text.Trim();
+            string edicion = txtEdicion.Text.Trim();
 
             if (titulo.Length == 0 || !(cmbAutor.SelectedItem is Autor autor) ||
                 !(cmbGenero.SelectedItem is Genero genero) || !dpFechaPublicacion.SelectedDate.HasValue)
@@ -48,22 +51,10 @@ namespace Parte_Visual
                 return;
             }
 
-            int? edicion = null;
-            if (txtEdicion.Text.Trim().Length > 0)
-            {
-                if (!int.TryParse(txtEdicion.Text.Trim(), out int ed) || ed <= 0)
-                {
-                    MessageBox.Show("La edición debe ser un número entero mayor que 0.",
-                                    "Dato incorrecto", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-                edicion = ed;
-            }
-
             var actual = dgDatos.SelectedItem as Libro;
 
             // El ISBN es único
-            if (isbn.Length > 0 && DatosBiblioteca.Libros.Any(l => l != actual && l.ISBN == isbn))
+            if (isbn.Length > 0 && Cliente.Instance().ListarLibros().Any(l => l != actual && l.Isbn == isbn))
             {
                 MessageBox.Show("Ya existe un libro con ese ISBN.", "ISBN repetido",
                                 MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -75,29 +66,30 @@ namespace Parte_Visual
                 actual.Titulo = titulo;
                 actual.Autor = autor;
                 actual.AutorId = autor.Id;
-                actual.ISBN = isbn.Length == 0 ? null : isbn;
+                actual.Isbn = isbn.Length == 0 ? null : isbn;
                 actual.Genero = genero;
                 actual.FechaPublicacion = dpFechaPublicacion.SelectedDate.Value;
                 actual.Edicion = edicion;
                 actual.Editorial = editorial.Length == 0 ? null : editorial;
+                Cliente.Instance().ActualizarLibro(actual);
                 dgDatos.Items.Refresh();
             }
             else
             {
-                int nuevoId = DatosBiblioteca.Libros.Count == 0 ? 1 : DatosBiblioteca.Libros.Max(x => x.Id) + 1;
+                int nuevoId = Cliente.Instance().ListarLibros().Count == 0 ? 1 : Cliente.Instance().ListarLibros().Max(x => x.Id) + 1;
                 var nuevo = new Libro
                 {
                     Id = nuevoId,
                     Titulo = titulo,
                     Autor = autor,
                     AutorId = autor.Id,
-                    ISBN = isbn.Length == 0 ? null : isbn,
+                    Isbn = isbn.Length == 0 ? null : isbn,
                     Genero = genero,
                     FechaPublicacion = dpFechaPublicacion.SelectedDate.Value,
                     Edicion = edicion,
                     Editorial = editorial.Length == 0 ? null : editorial
                 };
-                DatosBiblioteca.Libros.Add(nuevo);
+                Cliente.Instance().AgregarLibro(nuevo);
                 dgDatos.Items.Refresh();
                 dgDatos.SelectedItem = nuevo;
                 dgDatos.ScrollIntoView(nuevo);
@@ -113,7 +105,7 @@ namespace Parte_Visual
                 return;
             }
 
-            if (DatosBiblioteca.Ejemplares.Any(x => x.LibroId == libro.Id))
+            if (Cliente.Instance().ListarEjemplares().Any(x => x.LibroId == libro.Id))
             {
                 MessageBox.Show("No se puede eliminar un libro que tiene ejemplares registrados.",
                                 "Eliminar", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -124,7 +116,7 @@ namespace Parte_Visual
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            DatosBiblioteca.Libros.Remove(libro);
+            Cliente.Instance().EliminarLibro(libro);
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

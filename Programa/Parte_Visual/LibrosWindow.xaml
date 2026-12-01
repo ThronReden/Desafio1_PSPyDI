@@ -40,7 +40,7 @@
                     <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="45"/>
                     <DataGridTextColumn Header="Título" Binding="{Binding Titulo}" Width="*"/>
                     <DataGridTextColumn Header="Autor" Binding="{Binding Autor.NombreCompleto, Mode=OneWay}" Width="*"/>
-                    <DataGridTextColumn Header="ISBN" Binding="{Binding ISBN}" Width="140"/>
+                    <DataGridTextColumn Header="ISBN" Binding="{Binding Isbn}" Width="140"/>
                     <DataGridTextColumn Header="Género" Binding="{Binding Genero}" Width="90"/>
                     <DataGridTextColumn Header="F. publicación" Binding="{Binding FechaPublicacion, StringFormat=d}" Width="110"/>
                     <DataGridTextColumn Header="Edición" Binding="{Binding Edicion}" Width="65"/>
@@ -73,7 +73,7 @@
                 <TextBlock Text="Título:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
                 <TextBox x:Name="txtTitulo" Grid.Row="0" Grid.Column="1" Margin="5"/>
                 <TextBlock Text="Autor:" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center"/>
-                <ComboBox x:Name="cmbAutor" DisplayMemberPath="NombreCompleto" Grid.Row="0" Grid.Column="3" Margin="5"/>
+                <ComboBox x:Name="cmbAutor" SelectedValuePath="Id" DisplayMemberPath="NombreCompleto" Grid.Row="0" Grid.Column="3" Margin="5"/>
                 <TextBlock Text="ISBN:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center"/>
                 <TextBox x:Name="txtISBN" Grid.Row="1" Grid.Column="1" Margin="5"/>
                 <TextBlock Text="Género:" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center"/>

@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using Modelos;
 
 namespace Parte_Visual
 {
@@ -8,7 +9,7 @@ namespace Parte_Visual
         public SociosWindow()
         {
             InitializeComponent();
-            dgDatos.ItemsSource = DatosBiblioteca.Socios;
+            dgDatos.ItemsSource = Cliente.Instance().ListarSocios();
         }
 
         private void dgDatos_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -45,11 +46,19 @@ namespace Parte_Visual
                 existente.Nombre = nombre;
                 existente.Apellidos = apellidos;
                 existente.FechaNacimiento = dpFechaNacimiento.SelectedDate.Value;
-                dgDatos.Items.Refresh();
+                var respuesta = Cliente.Instance().ActualizarSocio(existente);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarSocios();
+                dgDatos.ItemsSource = lista;
+                dgDatos.SelectedItem = lista.FirstOrDefault(x => x.Id == existente.Id);
             }
             else
             {
-                int nuevoId = DatosBiblioteca.Socios.Count == 0 ? 1 : DatosBiblioteca.Socios.Max(x => x.Id) + 1;
+                int nuevoId = Cliente.Instance().ListarSocios().Count == 0 ? 1 : Cliente.Instance().ListarSocios().Max(x => x.Id) + 1;
                 var nuevo = new Socio
                 {
                     Id = nuevoId,
@@ -57,10 +66,17 @@ namespace Parte_Visual
                     Apellidos = apellidos,
                     FechaNacimiento = dpFechaNacimiento.SelectedDate.Value
                 };
-                DatosBiblioteca.Socios.Add(nuevo);
-                dgDatos.Items.Refresh();
-                dgDatos.SelectedItem = nuevo;
-                dgDatos.ScrollIntoView(nuevo);
+                var respuesta = Cliente.Instance().AgregarSocio(nuevo);
+                if (respuesta.Resultado == Respuesta.ERROR)
+                {
+                    MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+                var lista = Cliente.Instance().ListarSocios();
+                dgDatos.ItemsSource = lista;
+                var creado = lista.FirstOrDefault(x => x.Id == nuevoId);
+                dgDatos.SelectedItem = creado;
+                if (creado != null) dgDatos.ScrollIntoView(creado);
             }
         }
 
@@ -73,7 +89,7 @@ namespace Parte_Visual
                 return;
             }
 
-            if (DatosBiblioteca.Prestamos.Any(p => p.SocioId == socio.Id))
+            if (Cliente.Instance().ListarPrestamos().Any(p => p.SocioId == socio.Id))
             {
                 MessageBox.Show("No se puede eliminar un socio que tiene préstamos registrados.",
                                 "Eliminar", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -84,7 +100,13 @@ namespace Parte_Visual
                                     MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
-            DatosBiblioteca.Socios.Remove(socio);
+            var respuesta = Cliente.Instance().EliminarSocio(socio);
+            if (respuesta.Resultado == Respuesta.ERROR)
+            {
+                MessageBox.Show(respuesta.Mensaje, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            dgDatos.ItemsSource = Cliente.Instance().ListarSocios();
             dgDatos.Items.Refresh();
             LimpiarFormulario();
         }

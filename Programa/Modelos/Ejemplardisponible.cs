@@ -15,6 +15,9 @@ public partial class Ejemplardisponible
     [Column("libro_id")]
     public int LibroId { get; set; }
 
+    [Column("titulo")]
+    public string Titulo { get; set; } = null!;
+
     [Column("fecha_incorporacion", TypeName = "date")]
     public DateTime FechaIncorporacion { get; set; }
 }

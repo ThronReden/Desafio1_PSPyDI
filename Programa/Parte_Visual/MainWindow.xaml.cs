@@ -20,7 +20,6 @@ namespace Parte_Visual
         public MainWindow()
         {
             InitializeComponent();
-            
         }
 
         private void AbrirAutores_Click(object sender, RoutedEventArgs e)

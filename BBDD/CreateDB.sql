@@ -56,10 +56,11 @@ CREATE TABLE Prestamo (
     CONSTRAINT ck_prestamo_entrega  CHECK (fecha_entrega IS NULL OR fecha_entrega >= fecha_prestamo)
 );
 
-CREATE VIEW EjemplarDisponible AS
-SELECT e.*
-FROM Ejemplar e
+CREATE VIEW ejemplardisponible AS
+SELECT e.id, e.libro_id, l.titulo, e.fecha_incorporacion
+FROM ejemplar e
+JOIN libro l ON l.id = e.libro_id
 WHERE NOT EXISTS (
-    SELECT 1 FROM Prestamo p
+    SELECT 1 FROM prestamo p
     WHERE p.ejemplar_id = e.id AND p.fecha_entrega IS NULL
 );

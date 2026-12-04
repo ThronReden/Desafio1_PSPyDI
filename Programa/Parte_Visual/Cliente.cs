@@ -189,13 +189,34 @@ namespace Parte_Visual
         private void CerrarRecursos()
         {
             // Si el cliente sigue conectado, esperamos a que termine de leer:
-            try { if (_pipeClient != null && _pipeClient.IsConnected) _pipeClient.WaitForPipeDrain(); } catch (IOException) { }
+            try { if (_pipeClient != null && _pipeClient.IsConnected) _pipeClient.WaitForPipeDrain(); }
+            catch (IOException) { }
+            catch (ObjectDisposedException) { }
+
             // Cerramos nuestra via de escritura:
-            try { if (_writer != null) _writer.Dispose(); } catch (IOException) { }
+            if (_writer != null)
+            {
+                try { _writer.Dispose(); }
+                catch (IOException) { }
+                catch (ObjectDisposedException) { }
+                finally { _writer = null; }
+            }
+
             // Cerramos nuestra via de lectura:
-            try { if (_reader != null) _reader.Dispose(); } catch (IOException) { }
-            // Cerramos el servidor de named pypes:
-            if (_pipeClient != null) _pipeClient.Dispose();
+            if (_reader != null)
+            {
+                try { _reader.Dispose(); }
+                catch (IOException) { }
+                catch (ObjectDisposedException) { }
+                finally { _reader = null; }
+            }
+
+            // Cerramos el servidor de named pipes:
+            if (_pipeClient != null)
+            {
+                _pipeClient.Dispose();
+                _pipeClient = null;
+            }
         }
 
         private static Cliente _instance = new Cliente();

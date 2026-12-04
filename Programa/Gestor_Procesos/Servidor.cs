@@ -65,28 +65,29 @@ namespace Gestor_Procesos
                 }
                 catch (IOException ex)
                 {
-                    Log($"[Servidor] Se perdio la conexión: {ex.Message}");
+                    IntentarResponderError($"Error de conexión con el servidor: {ex.Message}");
+                    LogError($"[Servidor] Se perdio la conexión", ex);
                     Thread.Sleep(300);
                 }
                 catch (InvalidDataException ex)
                 {
                     IntentarResponderError(ex.Message);
-                    Log($"[Servidor] Error en la petición: {ex.Message}");
+                    LogError($"[Servidor] Error en la petición", ex);
                 }
                 catch (NotImplementedException ex)
                 {
                     IntentarResponderError(ex.Message);
-                    Log($"[Servidor] Error en la petición: {ex.Message}");
+                    LogError($"[Servidor] Error en la petición", ex);
                 }
                 catch (JsonException ex)
                 {
                     IntentarResponderError(ex.Message);
-                    Log($"[Servidor] Error en la petición: {ex.Message}");
+                    LogError($"[Servidor] Error en la petición", ex);
                 }
                 catch (DbUpdateException ex)
                 {
                     IntentarResponderError($"Error de la base de datos: {ex.InnerException?.Message ?? ex.Message}");
-                    Log($"[Servidor] Error en la petición: {ex.Message}");
+                    LogError($"[Servidor] Error en la petición", ex);
                 }
                 catch (OperationCanceledException)
                 {
@@ -95,7 +96,7 @@ namespace Gestor_Procesos
                 catch (Exception ex)
                 {
                     IntentarResponderError($"Fallo inesperado: {ex.Message}");
-                    Log($"[Servidor] Fallo inesperado: {ex.Message}");
+                    LogError($"[Servidor] Fallo inesperado", ex);
                 }
                 finally
                 {
@@ -104,6 +105,7 @@ namespace Gestor_Procesos
                 }
             }
             _cts.Dispose();
+            Log("[Servidor] Detenido. Tubería cerrada.");
         }
 
         private void IntentarResponderError(string mensaje)
@@ -118,6 +120,12 @@ namespace Gestor_Procesos
             {
                 Log($"[Servidor] Error al intentar responder al cliente: {innerEx.Message}");
             }
+        }
+
+        private void LogError(string texto, Exception ex)
+        {
+            Log($"{texto}: {ex.Message}");
+            RegistroErrores.Escribir("Servidor", texto, ex);
         }
 
         /// <summary>
@@ -442,20 +450,47 @@ namespace Gestor_Procesos
         private void CerrarRecursos()
         {
             // Si el cliente sigue conectado, esperamos a que termine de leer:
-            try { if (_pipeServer != null && _pipeServer.IsConnected)  _pipeServer.WaitForPipeDrain(); } catch (IOException) { }
+            try { if (_pipeServer != null && _pipeServer.IsConnected) _pipeServer.WaitForPipeDrain(); }
+            catch (IOException) { }
+            catch (ObjectDisposedException) { }
+
             // Descartamos el contexto de la base de datos:
-            if (_datos != null) _datos.Dispose();
+            if (_datos != null)
+            {
+                _datos.Dispose();
+                _datos = null;
+            }
+
             // Cerramos nuestra via de escritura:
-            try { if (_writer != null) _writer.Dispose(); } catch (IOException) { }
+            if (_writer != null)
+            {
+                try { _writer.Dispose(); }
+                catch (IOException) { }
+                catch (ObjectDisposedException) { }
+                finally { _writer = null; }
+            }
+
             // Cerramos nuestra via de lectura:
-            try { if (_reader != null) _reader.Dispose(); } catch (IOException) { }
-            // Cerramos el servidor de named pypes:
-            if (_pipeServer != null) _pipeServer.Dispose();
+            if (_reader != null)
+            {
+                try { _reader.Dispose(); }
+                catch (IOException) { }
+                catch (ObjectDisposedException) { }
+                finally { _reader = null; }
+            }
+
+            // Cerramos el servidor de named pipes:
+            if (_pipeServer != null)
+            {
+                _pipeServer.Dispose();
+                _pipeServer = null;
+            }
         }
 
         public void Detener()
         {
-            _cts.Cancel();
+            Log("[Servidor] Deteniendo...");
+            _cts?.Cancel();
         }
 
     }

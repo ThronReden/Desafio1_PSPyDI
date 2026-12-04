@@ -94,6 +94,8 @@ public partial class BibliotecaContext : DbContext
             entity.HasOne(d => d.Socio).WithMany(p => p.Prestamos)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_prestamo_socio");
+
+            entity.Property(e => e.EjemplarActivo).ValueGeneratedOnAddOrUpdate();
         });
 
         modelBuilder.Entity<Socio>(entity =>
